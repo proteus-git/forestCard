@@ -1,0 +1,121 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>もりのカードバトル</title>
+<style>
+body{margin:auto;max-width:900px;text-align:center;background:#bcdfad url(meadow_board.png) center/cover fixed;color:#204b38;font:bold 16px/1.5 system-ui}main,section,article{background:#fffceded;border-radius:22px;padding:12px;margin:8px;box-shadow:0 5px 0 #23492b35}main{max-width:480px;margin:9vh auto;padding:25px 8px}h1{font-size:clamp(22px,6vw,34px)}button,input,a{display:inline-block;padding:11px 14px;border:0;border-radius:16px;margin:5px;font:inherit}button,a{color:white;background:#15745a;box-shadow:0 4px #104836;cursor:pointer;text-decoration:none}button:hover{background:#225846}button:active{transform:translateY(3px)}input{width:9em;text-align:center;border:2px solid #abc69b}a{background:#ab5036}img{display:block;width:85px;height:76px;object-fit:contain;margin:auto}main img{display:inline;width:27%;height:115px}div.row{display:flex;justify-content:center;flex-wrap:wrap}article{background:white;border:2px solid #eadcaa;font-size:14px;margin:4px;padding:6px;flex:0 1 133px}article button{padding:7px;font-size:13px}strong{color:#ab4622;font-size:21px}small{display:block}#info{position:sticky;top:2px;background:#ffedac;z-index:1}progress{display:block;margin:auto;width:90%;accent-color:#269054}#code{font-size:28px;letter-spacing:4px}summary{cursor:pointer} @media(max-width:550px){article{flex-basis:39%}section{padding:6px}img{height:56px}}
+</style>
+<main id="home"><h1>もりのカードバトル</h1><img src="berrycchi.png" alt="🍓"><img src="ohisamamaru.png" alt="🌞"><img src="kinokopyon.png" alt="🍄"><p><a href="solo.html">ひとりで あそぶ</a></p><hr><h2>ふたりで 対戦</h2><div id="choices"><button id="host">へやを つくる</button><p>または ともだちの番号で</p><input id="room" inputmode="numeric" maxlength="8" placeholder="８けたの番号"><button id="join">はいる</button></div><strong id="code"></strong><p id="notice" role="status"></p><button id="copy" hidden style="display:none">招待リンクをコピー</button><p><small>番号は対戦する友だちだけに教えてね。<br>対戦中はこのページを閉じないでね。</small></p></main>
+<div id="board"></div><section><details><summary>あそびかた</summary>最初に手札から１枚ずつ出そう。先攻の最初のばんはベンチをそろえて終了。次からは毎回１回、⚡をつけられるよ。わざを使うと交代。３ターン目から前のばんまでに出した仲間を進化できるよ。倒されると左から順に交代。★３つを先に集めるか、相手の場の仲間がいなくなったら勝ち！</details><a href="./">はじめにもどる</a></section>
+<script src="cards.js"></script><script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script><script>
+const $=id=>document.getElementById(id)
+function player(){
+ const deck=createShuffledDeck('forest')
+ return {deck,hand:drawOpeningHand(deck),field:[],score:0}
+}
+let players,side=Math.floor(Math.random()*2),turn=1,rev=0,energy=false,helper=true,winner=null,note='なかまを えらぼう！'
+function draw(p,n=1){while(n-- && p.hand.length<8 && p.deck.length)p.hand.push(p.deck.shift())}
+function end(){side=1-side;turn++;energy=helper=true;draw(players[side])}
+function menu(i){
+ const p=players[i],q=players[1-i],moves=[]
+ const add=(label,run,card=-1)=>moves.push({label,run,card})
+ const setup=!p.field.length||!q.field.length
+ if(winner!==null || (setup ? p.field.length>0 : side!==i))return moves
+ p.hand.forEach((c,k)=>{
+  const d=c.def
+  function use(label,run){add(label,()=>{p.hand.splice(k,1);note=d.name+'！';run()},k)}
+  if(d.kind==='creature'&&!d.isKirakira&&p.field.length<4)use(setup?'バトルに出す':'ベンチに出す',()=>{
+   p.field.push(createFieldCreature(c,setup?0:turn))
+   if(setup&&q.field.length){draw(players[side]);note='先攻はベンチをそろえて、ばんをおわろう！'}
+  })
+  if(setup)return
+  if(d.kind==='helper'&&helper&&p.deck.length)use('２まいひく',()=>{helper=false;draw(p,d.drawCount)})
+  p.field.forEach((f,j)=>{
+   const target=(j?'控え'+j:'前')+'・'+f.def.name
+   if(d.kind==='fruit')use(target+'にあげる',()=>{f.maxHp+=d.maxHpBonus;f.hp=Math.min(f.maxHp,f.hp+d.heal);f.bonusAttack+=d.attackBonus})
+   if(d.evolvesFrom===f.def.id&&turn>2&&f.playedOnTurn<turn)use(target+'を進化',()=>{const diff=d.hp-f.def.hp;f.hp+=diff;f.maxHp+=diff;f.def=d})
+  })
+ })
+ if(setup)return moves
+ if(energy)p.field.forEach((f,j)=>add('⚡ '+(j?'控え'+j:'前')+'・'+f.def.name,()=>{energy=false;f.energy++;note=f.def.name+'に エネルギーをつけた！'}))
+ const a=p.field[0],b=q.field[0]
+ a.def.attacks.forEach(w=>{
+  if(turn===1||a.energy<w.cost)return
+  const damage=w.damage+a.bonusAttack
+  add(w.name+' '+damage,()=>{
+   b.hp-=damage;a.hp=Math.min(a.maxHp,a.hp+(w.healSelf||0));note=a.def.name+'の '+w.name+'！ '+damage+'ダメージ'
+   if(b.hp<=0){q.field.shift();p.score+=b.def.points;note+=' ★+'+b.def.points;if(p.score>=3||!q.field.length)winner=i}
+   if(winner===null)end()
+  })
+ })
+ add('ばんを おわる',()=>{note='ばんが かわったよ';end()})
+ return moves
+}
+function view(i){
+ const show=p=>({field:p.field,score:p.score,left:p.deck.length,count:p.hand.length})
+ return {rev,turn,note,winner,me:show(players[i]),other:show(players[1-i]),hand:players[i].hand.map(c=>c.def.id),moves:menu(i).map(({label,card})=>({label,card}))}
+}
+function act(i,msg){
+ if(msg?.rev!==rev||!Number.isInteger(msg.index))return
+ const move=menu(i)[msg.index]
+ if(move){move.run();rev++;sync()}
+}
+let peer,link,mine,finished=false
+function put(parent,tag,text=''){
+ const el=document.createElement(tag);el.textContent=text;parent.append(el);return el
+}
+function render(s){
+ $('home').hidden=true
+ const root=$('board');root.replaceChildren()
+ function actions(box,k){s.moves.forEach((m,index)=>{
+  if(m.card===k)put(box,'button',m.label).onclick=()=>{
+   const msg={rev:s.rev,index}
+   if(mine)link.send(msg);else act(0,msg)
+  }
+ })}
+ function card(row,id,f,j){
+  const d=CARD_DEFS[id];if(!d)return
+  const box=put(row,'article')
+  if(f)put(box,'small',j?'ベンチ '+j:'バトル場')
+  put(box,'b',d.name);put(box,'img').src=d.spriteKey+'.png'
+  if(f){put(box,'div','HP '+f.hp+'/'+f.maxHp+' ⚡'+f.energy);const bar=put(box,'progress');bar.max=f.maxHp;bar.value=f.hp}
+  else if(d.hp)put(box,'small','HP '+d.hp+' ★'+d.points)
+  if(d.shortDesc)put(box,'small',d.shortDesc)
+  d.attacks?.forEach(w=>put(box,'small','⚡'+w.cost+' '+w.name+' '+(w.damage+(f?.bonusAttack||0))+(w.desc?' '+w.desc:'')))
+  if(!f)actions(box,j)
+ }
+ function field(p,title){const box=put(root,'section',title+'　★ '+p.score+' / 3　手札 '+p.count+'　山札 '+p.left);const row=put(box,'div');row.className='row';p.field.forEach((f,j)=>card(row,f.def.id,f,j))}
+ field(s.other,'あいて')
+ const info=put(root,'section');info.id='info';finished=s.winner!==null
+ put(info,'strong',finished?(s.winner===mine?'🏆 あなたの勝ち！':'あいての勝ち！'):!s.me.field.length?'手札から なかまを出そう':s.moves.length?'あなたのばん':'あいてを待っています')
+ put(info,'div',s.turn+'ターン目　'+s.note)
+ field(s.me,'あなた')
+ if(!finished){const opts=put(root,'section');actions(opts,-1);const row=put(root,'div');row.className='row';s.hand.forEach((id,j)=>card(row,id,null,j))}
+ else info.scrollIntoView()
+}
+function sync(){link.send(view(1));render(view(0))}
+function fail(){if(finished)return;$('board').replaceChildren();$('home').hidden=false;$('notice').textContent='接続できません。番号と通信を確認して「はじめにもどる」を押してね。';$('copy').style.display='none';$('code').textContent=''}
+function connect(c){
+ if(link){c.on('open',()=>c.close());return}
+ link=c;c.on('error',fail);c.on('close',fail)
+ c.on('data',msg=>mine?render(msg):act(1,msg))
+ c.on('open',()=>{if(!mine){players=[player(),player()];sync()}})
+ setTimeout(()=>{if(!c.open)fail()},20000)
+}
+function start(host){
+ const code=host?String(10000000+crypto.getRandomValues(new Uint32Array(1))[0]%90000000):$('room').value.trim()
+ if(!/^[0-9]{8}$/.test(code)){$('notice').textContent='８けたの番号をいれてね';return}
+ mine=host?0:1;$('choices').hidden=true;$('notice').textContent='接続中…'
+ const id='mori-card-v1-'+code
+ try{
+  if(typeof createShuffledDeck!=='function')throw Error()
+  peer=host?new Peer(id):new Peer()
+  peer.on('error',()=>{if(!link?.open)fail()})
+  peer.on('connection',c=>host?connect(c):c.close())
+  peer.on('open',()=>{
+   if(!host){if(!link)connect(peer.connect(id,{reliable:true}));return}
+   $('code').textContent=code;$('notice').textContent='この番号を伝えて ともだちを待ってね'
+   const copy=$('copy');copy.hidden=false;copy.style.display='inline-block';copy.onclick=async()=>{try{await navigator.clipboard.writeText(location.href.split('#')[0]+'#'+code);copy.textContent='コピーしたよ！'}catch{copy.textContent='番号を伝えてね'}}
+  })
+ }catch{fail()}
+}
+$('host').onclick=()=>start(true);$('join').onclick=()=>start(false)
+if(/^#[0-9]{8}$/.test(location.hash))$('room').value=location.hash.slice(1)
+</script></html>
