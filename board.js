@@ -4,6 +4,34 @@ window.installForestBattle = function (battle, cards, sound, session) {
   const call = (name,...args) => original[name].value.apply(s,args)
   let s, selected=false, ready=false, started=false, last='', animating=false, promote=false
   const queue=[]
+  let opening, acknowledged=false, retry, attempts=0
+  function sendOpening(){
+    if(acknowledged||started)return
+    session.send(opening)
+    attempts++
+    if(attempts===4)s.setBanner('通信を かくにん中… 自動で おくりなおすよ')
+    if(attempts===12)s.setBanner('つながらないときは ふたりとも 再読み込みしてね')
+    if(!acknowledged)retry=setTimeout(sendOpening,1500)
+  }
+  function receive(msg){
+    if(msg?.type==='ack'){
+      if(!selected)return
+      acknowledged=true
+      clearTimeout(retry)
+      if(!ready)s.setBanner('あいてが なかまを えらんでいるよ！')
+      begin()
+    }else if(msg?.type==='opening'){
+      if(cards[msg.active?.id]?.kind!=='creature')return
+      session.send({type:'ack'})
+      if(ready)return
+      ready=true
+      s.aiActive=unpack(msg.active)
+      begin()
+    }else if(msg){
+      queue.push(msg)
+      if(started)drain()
+    }
+  }
   battle.setupAiInitialBoard=function(){
     s=this
     s.aiHand=[]
@@ -15,7 +43,7 @@ window.installForestBattle = function (battle, cards, sound, session) {
     call('runCoinToss')
     s.playerFirst=session.first
     s.syncGlobalState()
-    session.listen(msg=>{queue.push(msg);drain()})
+    session.listen(receive)
   }
   function pack(f){
     return f && {id:f.def.id,uid:f.uid,hp:f.hp,maxHp:f.maxHp,energy:f.energy,
@@ -44,15 +72,17 @@ window.installForestBattle = function (battle, cards, sound, session) {
     call('syncGlobalState')
   }
   function begin(){
-    if(started||!selected||!ready)return
+    if(started||!selected||!ready||!acknowledged)return
     started=true
     if(session.first)s.startPlayerTurn()
-    else wait()
+    else {wait();drain()}
   }
   function choose(){
     selected=true
+    opening={type:'opening',active:pack(s.playerActive)}
     wait()
-    publish()
+    s.setBanner('あいてに カードを おくっているよ…')
+    sendOpening()
     begin()
   }
   battle.startPlayerTurn=function(){
@@ -127,11 +157,6 @@ window.installForestBattle = function (battle, cards, sound, session) {
         s.aiBench=msg.bench.map(unpack)
         const draw=s.aiDeck.length-msg.left
         s.aiDeck=Array(msg.left)
-        if(!ready){
-          ready=true
-          if(selected)begin()
-          continue
-        }
         s.renderBoard()
         ;[s.aiActive,...s.aiBench].forEach((f,j)=>{
           if(f && (old[j]?.uid!==f.uid || old[j]?.def.id!==f.def.id)){
