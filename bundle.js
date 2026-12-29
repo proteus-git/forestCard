@@ -65,7 +65,7 @@
     create() {
       this.createProceduralTextures();
       const startTitle = () => {
-        this.scene.start("TitleScene");
+        this.scene.start(window.forestSession ? "BattleScene" : "TitleScene");
       };
       if (document.fonts && document.fonts.ready) {
         Promise.race([
@@ -10033,18 +10033,19 @@
     }
   }
   function boot() {
+    if (window.forestSession) window.installForestBattle(BattleScene.prototype, CARD_DEFS, sound, window.forestSession);
     const container = document.getElementById("game-container") || document.body;
     const config = {
       type: import_phaser7.default.AUTO,
       parent: container,
-      width: window.innerWidth,
-      height: window.innerHeight,
+      width: 1080,
+      height: 640,
       backgroundColor: "#7eb86a",
       audio: {
         noAudio: true
       },
       scale: {
-        mode: import_phaser7.default.Scale.RESIZE,
+        mode: import_phaser7.default.Scale.FIT,
         autoCenter: import_phaser7.default.Scale.CENTER_BOTH
       },
       render: {
@@ -10054,6 +10055,9 @@
       scene: [BootScene, TitleScene, BattleScene]
     };
     phaserGame = new import_phaser7.default.Game(config);
+    const refreshBoard = () => requestAnimationFrame(() => phaserGame.scale.refresh());
+    window.visualViewport?.addEventListener("resize", refreshBoard);
+    if (window.ResizeObserver) new ResizeObserver(refreshBoard).observe(container);
     phaserGame.canvas?.addEventListener("webglcontextlost", (e) => {
       e.preventDefault();
     });

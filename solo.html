@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
   <meta name="pillowfort:mobile-ready" content="any">
   <title>もりのカードバトル</title>
   <style>
@@ -29,28 +29,30 @@
       margin: 0;
       padding: 0;
       width: 100vw;
+      height: 100vh;
       height: 100dvh;
       overflow: hidden;
       background-color: #7eb86a;
       font-family: 'Varela Round', 'Hiragino Maru Gothic ProN', 'Yu Gothic', 'IPAPGothic', 'Noto Sans JP', sans-serif;
     }
     #game-container {
-      width: 100vw;
-      height: 100dvh;
-      position: relative;
-      overflow: hidden;
+      position:absolute;
+      inset:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);
+      overflow:hidden;
     }
-    canvas {
-      display: block;
-      width: 100% !important;
-      height: 100% !important;
-      touch-action: none;
-    }
+    body {position:relative;}
+    canvas {display:block;touch-action:none;}
   </style>
   <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
 </head>
 <body>
   <div id="game-container"></div>
-  <script src="bundle.js"></script>
+  <script>
+    if (parent !== window && location.search.includes('duel')) {
+      try { window.forestSession = parent.forestSession } catch {}
+    }
+  </script>
+  <script src="board.js?v=5"></script>
+  <script src="bundle.js?v=5"></script>
 </body>
 </html>
