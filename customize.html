@@ -23,7 +23,7 @@ fieldset{border:none;margin:0;padding:0;min-width:0}#save{background:#a94225}
 </style></head>
 <body><main>
 <header><h1>着せかえと音楽</h1><a id="back" href="./">もどる</a></header>
-<p>自分のキャラと、この端末で流れる曲を選ぼう。ひとりでも、ふたりでも使えます。</p>
+<p>自分のキャラを選ぼう。ふたりで遊ぶと、おたがいのキャラが両方の画面に登場します。</p>
 <fieldset id="controls" disabled>
 <div class="row"><label class="pick">端末からまとめて選ぶ<input id="batch" type="file" multiple accept="image/*,audio/*"></label>
 <button id="github">GitHubから読み込む</button></div>
@@ -38,9 +38,9 @@ fieldset{border:none;margin:0;padding:0;min-width:0}#save{background:#a94225}
 <small>勝った人の画面で「もういちど かくれる」を押して、10人を探そう。画像を選ばなくても、公開済みのツリーと背景を使えます。背景を選ぶと対戦中も変わります。</small>
 <div id="winter"></div>
 <h2>音楽　<output id="count"></output></h2>
-<small>BGMA.mp3 は自分の番、BGMB.mp3 は相手の番。1曲だけなら両方の番で流れます。再生ボタンで試聴できます。</small>
+<small>対戦では部屋を作った人の曲を共有します。BGMA.mp3 は部屋を作った人の番、BGMB.mp3 は参加した人の番。ひとり用はAが自分、Bが相手です。1曲だけなら両方の番で流れます。再生ボタンで試聴できます。</small>
 <div id="songs"></div>
-<p><small>保存先はこのブラウザです。端末で選んだファイルは対戦相手にもGitHubにも送信しません。</small></p>
+<p><small>保存先はこのブラウザです。オンライン対戦の開始時に、キャラの画像と名前、部屋を作った人のBGMを相手と直接共有します。背景とツリーは共有しません。端末からGitHubへの自動アップロードはありません。</small></p>
 </fieldset>
 <p role="status" id="status">読み込み中…</p>
 <footer><button id="reset" disabled>全部もとに戻す</button><button id="save" disabled>保存してもどる</button></footer>

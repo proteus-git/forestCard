@@ -66,7 +66,7 @@ window.installForestBattle = function (battle, cards, sound, session) {
     s.isAttackAnimating=false
     s.playerEnergyReady=false
     s.selection={type:'none'}
-    sound.setBgmTurn('opponent')
+    if(started)sound.setBgmTurn('opponent')
     s.setBanner(started?'あいての ばんだよ！':'あいてが なかまを えらんでいるよ！')
     s.renderBoard()
     call('syncGlobalState')
@@ -163,7 +163,7 @@ window.installForestBattle = function (battle, cards, sound, session) {
             const p=pos(j)
             sound.playCardPlace()
             s.spawnSparkles(p.x,p.y,18)
-            s.showFloatingText(p.x,p.y-36,f.def.name+'！','#dd7400',22)
+            s.showFloatingText(p.x,p.y-36,session.opponentName(f.def.id)+'！','#dd7400',22)
           }
         })
         if(draw>0){

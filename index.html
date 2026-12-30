@@ -14,19 +14,23 @@ body.playing main,body.playing section{display:none}
  #choices p{margin:4px;font-size:13px}button,input,a{padding:7px;margin:3px}
 }
 </style>
-<main id="home"><h1>もりのカードバトル</h1><img src="berrycchi.png" alt="🍓"><img src="ohisamamaru.png" alt="🌞"><img src="kinokopyon.png" alt="🍄"><p><a href="solo.html?v=8">ひとりで あそぶ</a><br><a id="custom" href="customize.html?v=8" style="background:#634597">着せかえと音楽</a></p><hr><h2>ふたりで 対戦 <small style="display:inline;font-size:12px">v8</small></h2><div id="choices"><button id="host">へやを つくる</button><p>または ともだちの番号で</p><input id="room" inputmode="numeric" maxlength="8" placeholder="８けたの番号"><button id="join">はいる</button></div><strong id="code"></strong><p id="notice" role="status"></p><button id="copy" hidden style="display:none">招待リンクをコピー</button><p><small>番号は対戦する友だちだけに教えてね。<br>対戦中はこのページを閉じないでね。</small></p></main>
+<main id="home"><h1>もりのカードバトル</h1><img src="berrycchi.png" alt="🍓"><img src="ohisamamaru.png" alt="🌞"><img src="kinokopyon.png" alt="🍄"><p><a href="solo.html?v=9">ひとりで あそぶ</a><br><a id="custom" href="customize.html?v=9" style="background:#634597">着せかえと音楽</a></p><hr><h2>ふたりで 対戦 <small style="display:inline;font-size:12px">v9</small></h2><div id="choices"><small>キャラはそれぞれの設定、音楽は部屋をつくる人の設定で遊びます。</small><button id="host">へやを つくる</button><p>または ともだちの番号で</p><input id="room" inputmode="numeric" maxlength="8" placeholder="８けたの番号"><button id="join">はいる</button></div><strong id="code"></strong><p id="notice" role="status"></p><button id="copy" hidden style="display:none">招待リンクをコピー</button><p><small>番号は対戦する友だちだけに教えてね。<br>対戦中はこのページを閉じないでね。</small></p></main>
 <section><details><summary>あそびかた</summary>はじめに手札からなかまを選ぼう。手札をタップしてからベンチや仲間をタップ。エネルギーをつけると、わざが使えるよ。先攻の最初のばんはベンチをそろえて終了。★３つを集めるか、相手の場の仲間がいなくなったら勝ち！</details><a href="./">はじめにもどる</a></section>
 <div id="waiting" hidden>あいての おへんじを まっているよ！ <a href="./">もどる</a></div>
+<script src="media.js?v=8"></script>
+<script src="share.js?v=9"></script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
 <script>
 const $=id=>document.getElementById(id)
 let peer,link,mine,finished=false,frame,listener,buffer=[],again=false,otherAgain=false
+let exchange,localPack,remotePack,preparing=false,transferError=''
 function fail(){
+ exchange?.stop()
  if(finished&&!again)return
  frame?.remove()
  $('waiting').hidden=true
  document.body.classList.remove('playing')
- $('notice').textContent='接続が切れました。「はじめにもどる」を押してね。'
+ $('notice').textContent=transferError||'接続が切れました。「はじめにもどる」を押してね。'
  $('copy').style.display='none'
  $('code').textContent=''
 }
@@ -48,7 +52,7 @@ function launch(first){
  if(frame)return
  $('waiting').hidden=true
  window.forestSession={
-   first,
+   first,guest:!!mine,localPack,remotePack,
    // Only strings cross the iframe / PeerJS binary serializer boundary.
    send(msg){
      if(!link.open){fail();return}
@@ -68,31 +72,54 @@ function launch(first){
  frame=document.createElement('iframe')
  frame.title='もりのカードバトル'
  frame.allow='autoplay'
- frame.src='solo.html?duel=8'
+ frame.src='solo.html?duel=9'
  document.body.classList.add('playing')
  document.body.append(frame)
 }
 function connect(c){
  if(link){c.on('open',()=>c.close());return}
  link=c;c.on('error',fail);c.on('close',fail)
+ exchange=createForestExchange({
+   host:!mine,pack:localPack,
+   send:msg=>{if(!c.open)throw Error('接続が切れました。');c.send(msg)},
+   progress:text=>{$('notice').textContent=text},
+   failed:reason=>{transferError=reason+' 「はじめにもどる」を押してください。';fail();c.close()},
+   complete:files=>{remotePack=files;if(!mine)begin()}
+ })
  c.on('data',msg=>{
    if(typeof msg==='string'){
      try{msg=JSON.parse(msg)}catch{return}
    }
+   if(msg?.exchange){exchange.input(msg);return}
+   if(!remotePack)return
    if(msg?.type==='again'){otherAgain=true;rematch();return}
    if(msg?.type==='start'){
      if(mine&&!frame)launch(!msg.first)
    }else if(listener)listener(msg)
    else if(buffer.length<40)buffer.push(msg)
  })
- c.on('open',()=>{if(!mine)begin()})
+ c.on('open',()=>exchange.begin())
  setTimeout(()=>{if(!c.open)fail()},20000)
 }
-function start(host){
+async function start(host){
+ if(preparing)return
  const code=host?String(10000000+crypto.getRandomValues(new Uint32Array(1))[0]%90000000):$('room').value.trim()
  if(!/^[0-9]{8}$/.test(code)){$('notice').textContent='８けたの番号をいれてね';return}
+ preparing=true
+ try{localPack=await forestMedia.storage()}catch{
+   if(!confirm('保存した素材を開けません。標準の素材で遊びますか？')){preparing=false;return}
+   localPack={}
+ }
+ const count=forestMedia.slots.filter(([id])=>localPack[id]).length
+ const songs=host?['bgma','bgmb'].filter(id=>localPack[id]).length:0
+ if(count||songs){
+   const what=[count?'キャラ画像と名前 '+count+'体分':'',songs?'BGM '+songs+'曲':''].filter(Boolean).join('、')
+   if(!confirm(what+' を対戦相手に送ります。元のファイルを共有してよい相手とだけ遊んでください。続けますか？')){
+     preparing=false;return
+   }
+ }
  $('custom').hidden=true;$('custom').style.display='none';mine=host?0:1;$('choices').hidden=true;$('notice').textContent='接続中…'
- const id='mori-card-v6-'+code
+ const id='mori-card-v9-'+code
  try{
 
   peer=host?new Peer(id):new Peer()
@@ -106,5 +133,5 @@ function start(host){
  }catch{fail()}
 }
 $('host').onclick=()=>start(true);$('join').onclick=()=>start(false)
-if(/^#[0-9]{8}$/.test(location.hash)){$('room').value=location.hash.slice(1);$('custom').href='customize.html?v=8'+location.hash}
+if(/^#[0-9]{8}$/.test(location.hash)){$('room').value=location.hash.slice(1);$('custom').href='customize.html?v=9'+location.hash}
 </script></html>

@@ -73,7 +73,8 @@
           label.style.cssText = 'position:fixed;top:40%;left:0;right:0;text-align:center;color:#234d30;background:#fff5d9;padding:14px'
           document.body.append(label)
           try {
-            const pack = await window.forestMedia.storage()
+            const session = window.forestSession
+            const pack = session ? session.localPack : await window.forestMedia.storage()
             const version = textureVersion++
             if(pack.tree) await decodeAndRegisterChristmasTreeFile(this.textures,pack.tree,version)
             if(pack.backdrop) await decodeAndRegisterBackgroundFile(this.textures,pack.backdrop,version)
@@ -89,11 +90,25 @@
               await yieldToBrowser()
             }
             commitAssignments(this.textures,assignments)
+            if(session){
+              const remoteVersion = textureVersion++
+              for (const id of PLAYER_CREATURE_IDS) {
+                const file = session.remotePack[id]
+                if(!file)continue
+                const art = await decodeAndRegisterSlotFile(this.textures,id,file,remoteVersion)
+                if(!art)continue
+                const name = window.forestMedia.stem(file.name).replace(/^\d{1,2}[-_ ]*/, '').trim()
+                art.displayName = (!name || name === id) ? CARD_DEFS[id].name : name
+                opponentAssignments.set(id,art)
+                await yieldToBrowser()
+              }
+            }
+            const music = session?.guest ? session.remotePack : pack
             const track = f => ({url:createSafeAudioObjectUrl(f),filename:f.name,isObjectUrl:true})
-            if(pack.bgma && pack.bgmb) sound.setCustomDualBgm(track(pack.bgma),track(pack.bgmb))
-            else if(pack.bgma || pack.bgmb){
-              const file=pack.bgma || pack.bgmb
-              sound.setCustomSingleSlotBgm(pack.bgma?'A':'B',createSafeAudioObjectUrl(file),file.name,true)
+            if(music.bgma && music.bgmb) sound.setCustomDualBgm(track(music.bgma),track(music.bgmb))
+            else if(music.bgma || music.bgmb){
+              const file=music.bgma || music.bgmb
+              sound.setCustomSingleSlotBgm(music.bgma?'A':'B',createSafeAudioObjectUrl(file),file.name,true)
             }
           } catch (e) { console.warn('Custom media unavailable',e) }
           finally { label.remove() }
@@ -346,6 +361,8 @@
       }
     }
     setBgmTurn(turn) {
+      // In a duel A always means host and B always means guest.
+      if (window.forestSession?.guest) turn = turn === "player" ? "opponent" : "player";
       const changed = this.bgmTurn !== turn;
       this.bgmTurn = turn;
       if (this.bgmMode !== "dual" || !this.bgmAEl || !this.bgmBEl) {
@@ -1156,13 +1173,14 @@
     }
     return unique;
   }
+  const opponentAssignments = new Map();
+  function artworkFor(side) {
+    return side === "player" ? customAssignments : opponentAssignments;
+  }
   function getCreatureDisplayName(creatureId, side) {
     const def = CARD_DEFS[creatureId];
     const fallback = def ? def.name : creatureId;
-    if (side !== "player") {
-      return fallback;
-    }
-    const assigned = customAssignments.get(creatureId);
+    const assigned = artworkFor(side).get(creatureId);
     if (!assigned || !assigned.displayName) {
       return fallback;
     }
@@ -1176,10 +1194,7 @@
     return map;
   }
   function getCreatureTextureKey(creatureId, side, textures) {
-    if (side !== "player") {
-      return creatureId;
-    }
-    const assigned = customAssignments.get(creatureId);
+    const assigned = artworkFor(side).get(creatureId);
     if (!assigned) {
       return creatureId;
     }
@@ -1189,8 +1204,8 @@
     return assigned.textureKey;
   }
   function getCreaturePortraitTextureKey(creatureId, side, textures) {
-    if (side === "player") {
-      const assigned = customAssignments.get(creatureId);
+    {
+      const assigned = artworkFor(side).get(creatureId);
       if (assigned && textures.exists(assigned.portraitTextureKey)) {
         return assigned.portraitTextureKey;
       }
@@ -7256,7 +7271,7 @@
       this.phase = "coin_toss";
       this.busy = true;
       this.playerFirst = Math.random() < 0.5;
-      sound.setBgmTurn("player");
+      sound.setBgmTurn(window.forestSession?.guest ? "opponent" : "player");
       this.setBanner("\u30B3\u30A4\u30F3\u30C8\u30B9\u3067 \u305B\u3093\u3053\u3046\u3092 \u304D\u3081\u308B\u3088\uFF01");
       this.syncGlobalState();
       this.overlayLayer.removeAll(true);
@@ -8806,7 +8821,7 @@
       c.add(g);
       const nameFont = Math.max(10, Math.round(w * (isActive ? 0.115 : 0.12)));
       const displayName = getCreatureDisplayName(def.id, side);
-      const isCustomArt = side === "player" && hasCustomCreatureArt(def.id);
+      const isCustomArt = artworkFor(side).has(def.id);
       const shortName = def.isKirakira && !isActive ? isCustomArt ? `\u2605${displayName}` : `\u2605${displayName.replace("\u30AD\u30E9\u30AD\u30E9 ", "")}` : displayName;
       const nameTxt = this.add.text(-w / 2 + 6, -h / 2 + 5, shortName, {
         fontFamily: FONT_FAMILY3,
@@ -9232,7 +9247,7 @@
       g.strokeRoundedRect(-boxW / 2, -boxH / 2, boxW, boxH, 24);
       panel.add(g);
       const portraitKey = getCreaturePortraitTextureKey(creature.def.id, side, this.textures);
-      const isCustomArt = side === "player" && hasCustomCreatureArt(creature.def.id);
+      const isCustomArt = artworkFor(side).has(creature.def.id);
       addFramedCardPortrait(this, panel, portraitKey, -boxW / 2 + 54, -boxH / 2 + 58, 74, 74, {
         bgColor: isCustomArt ? 16777215 : creature.def.cardBgColor,
         borderColor: creature.def.accentColor,
@@ -10074,7 +10089,10 @@
     }
   }
   function boot() {
-    if (window.forestSession) window.installForestBattle(BattleScene.prototype, CARD_DEFS, sound, window.forestSession);
+    if (window.forestSession) {
+      window.forestSession.opponentName = id => getCreatureDisplayName(id, "ai");
+      window.installForestBattle(BattleScene.prototype, CARD_DEFS, sound, window.forestSession);
+    }
     const container = document.getElementById("game-container") || document.body;
     const config = {
       type: import_phaser7.default.AUTO,
