@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>着せかえと音楽｜もりのカードバトル</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#224939;background:#c5e3ae url(meadow_board.png) center/cover fixed;font:16px/1.5 system-ui}
+main{max-width:960px;margin:2vh auto;background:#fffcf0f7;border-radius:22px;padding:clamp(12px,3vw,28px)}
+header,footer,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header,footer{justify-content:space-between}
+h1,h2,p{margin:.45em 0}h1{font-size:clamp(20px,4vw,30px)}h2{font-size:18px}
+a{color:#096044;font-weight:bold}button,.pick{border:0;font:inherit;font-weight:bold;background:#14694d;color:white;border-radius:14px;padding:10px 16px;cursor:pointer}
+button:disabled{opacity:.55}.pick{position:relative;overflow:hidden;display:block}.pick input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.pick:focus-within{outline:3px solid #eb9c25}small{display:block}#grid,#songs{display:grid;gap:8px;grid-template-columns:repeat(5,minmax(0,1fr))}
+#songs{grid-template-columns:repeat(2,minmax(0,1fr))}
+article{text-align:center;border:2px solid #ecdfbe;background:#fff;border-radius:16px;padding:6px;min-width:0}
+article.used{border-color:#459369;background:#edfae9}article .pick{background:none;color:#224939;padding:4px;font-size:14px}
+article button,#reset{font-size:14px;background:#f6e4ce;color:#884525;padding:5px 10px}
+img{display:block;width:100%;height:84px;object-fit:contain}audio{display:block;width:100%;max-width:360px;height:36px;margin:5px auto}
+span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}
+summary{cursor:pointer;font-weight:bold}details{padding:10px;background:#faf0d3;border-radius:12px;margin:10px 0}
+#status{font-weight:bold;color:#874327}footer{background:#fff9e5;padding:10px;position:sticky;bottom:0;border-top:2px solid #e8dab4}
+fieldset{border:none;margin:0;padding:0;min-width:0}#save{background:#a94225}
+@media(max-width:600px){#grid{grid-template-columns:repeat(2,minmax(0,1fr))}#songs{grid-template-columns:1fr}footer{font-size:14px}main{margin:0}article .pick{font-size:13px}}
+</style></head>
+<body><main>
+<header><h1>着せかえと音楽</h1><a id="back" href="./">もどる</a></header>
+<p>自分のキャラと、この端末で流れる曲を選ぼう。ひとりでも、ふたりでも使えます。</p>
+<fieldset id="controls" disabled>
+<div class="row"><label class="pick">端末からまとめて選ぶ<input id="batch" type="file" multiple accept="image/*,audio/*"></label>
+<button id="github">GitHubから読み込む</button></div>
+<details><summary>GitHubに素材を置くには</summary>
+<p>公開してよい自作・許諾済みの素材だけを使ってください。GitHubに置いたファイルは誰でも見られます。</p>
+<ol><li><a href="https://github.com/proteus-git/forestCard/upload/main/custom" target="_blank" rel="noopener">custom フォルダーに追加する ↗</a> を開く（書き込み権限が必要です）。</li>
+<li>画像と曲を選び、Commit changes で main に保存。</li><li>この画面に戻り「GitHubから読み込む」を押す。画像と曲を確認して保存。</li></ol>
+<a href="https://github.com/proteus-git/forestCard/tree/main/custom" target="_blank" rel="noopener">登録済みの素材を見る ↗</a></details>
+<small>画像は PNG・JPEG・WebP など。01～10 の番号順、またはファイル名順で入ります。背景・ChristmasTree は対象外です。個別の変更は下の枠をタップ。</small>
+<h2>キャラ　<output id="total"></output></h2><div id="grid"></div>
+<h2>音楽　<output id="count"></output></h2>
+<small>BGMA.mp3 は自分の番、BGMB.mp3 は相手の番。1曲だけなら両方の番で流れます。再生ボタンで試聴できます。</small>
+<div id="songs"></div>
+<p><small>保存先はこのブラウザです。端末で選んだファイルは対戦相手にもGitHubにも送信しません。</small></p>
+</fieldset>
+<p role="status" id="status">読み込み中…</p>
+<footer><button id="reset" disabled>全部もとに戻す</button><button id="save" disabled>保存してもどる</button></footer>
+</main>
+<script src="media.js?v=7"></script><script src="customize.js?v=7"></script></body></html>

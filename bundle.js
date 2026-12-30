@@ -64,7 +64,36 @@
     }
     create() {
       this.createProceduralTextures();
-      const startTitle = () => {
+      const startTitle = async () => {
+        if (window.forestMedia) {
+          const label = document.createElement('div')
+          label.textContent = '着せかえと音楽を よみこみ中…'
+          label.style.cssText = 'position:fixed;top:40%;left:0;right:0;text-align:center;color:#234d30;background:#fff5d9;padding:14px'
+          document.body.append(label)
+          try {
+            const pack = await window.forestMedia.storage()
+            const version = textureVersion++
+            const assignments = new Map()
+            for (const id of PLAYER_CREATURE_IDS) {
+              if (!pack[id]) continue
+              const art = await decodeAndRegisterSlotFile(this.textures,id,pack[id],version)
+              if (!art) continue
+              const stem = window.forestMedia.stem(pack[id].name)
+              const name = stem.replace(/^\d{1,2}[-_ ]*/, '').trim()
+              art.displayName = (!name || name === id) ? CARD_DEFS[id].name : name
+              assignments.set(id, art)
+              await yieldToBrowser()
+            }
+            commitAssignments(this.textures,assignments)
+            const track = f => ({url:createSafeAudioObjectUrl(f),filename:f.name,isObjectUrl:true})
+            if(pack.bgma && pack.bgmb) sound.setCustomDualBgm(track(pack.bgma),track(pack.bgmb))
+            else if(pack.bgma || pack.bgmb){
+              const file=pack.bgma || pack.bgmb
+              sound.setCustomSingleSlotBgm(pack.bgma?'A':'B',createSafeAudioObjectUrl(file),file.name,true)
+            }
+          } catch (e) { console.warn('Custom media unavailable',e) }
+          finally { label.remove() }
+        }
         this.scene.start(window.forestSession ? "BattleScene" : "TitleScene");
       };
       if (document.fonts && document.fonts.ready) {
