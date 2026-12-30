@@ -13,7 +13,9 @@ window.forestMedia = (() => {
       if(audio.test(file.name)){
         if(name==='bgma'||name==='bgmb')result[name]=file
         else tracks.push(file)
-      } else if(image.test(file.name) && !['背景','christmastree'].includes(name)){
+      } else if(image.test(file.name)){
+        if(name==='背景'){result.backdrop=file;continue}
+        if(name==='christmastree'){result.tree=file;continue}
         const slot=slots.find(([id,label],i)=>name===key(id)||name===key(label)||Number(name.match(/^(\d{1,2})(?:$|[-_ ])/)?.[1])===i+1)
         if(slot&&!result[slot[0]])result[slot[0]]=file
         else loose.push(file)

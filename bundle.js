@@ -47,6 +47,8 @@
     }
     preload() {
       this.load.image("meadow_board", "meadow_board.png");
+      this.load.image("winter_tree", "custom/ChristmasTree.PNG");
+      this.load.image("winter_backdrop", "custom/背景.png");
       this.load.image("berrycchi", "berrycchi.png");
       this.load.image("donguriboya", "donguriboya.png");
       this.load.image("kinokopyon", "kinokopyon.png");
@@ -73,6 +75,8 @@
           try {
             const pack = await window.forestMedia.storage()
             const version = textureVersion++
+            if(pack.tree) await decodeAndRegisterChristmasTreeFile(this.textures,pack.tree,version)
+            if(pack.backdrop) await decodeAndRegisterBackgroundFile(this.textures,pack.backdrop,version)
             const assignments = new Map()
             for (const id of PLAYER_CREATURE_IDS) {
               if (!pack[id]) continue
@@ -5616,11 +5620,7 @@
         );
       }
     };
-    const customChars = getUniqueCustomCharacters();
-    const ornamentChars = customChars.length > 0 ? customChars.map((c) => ({
-      textureKey: c.portraitTextureKey,
-      name: c.displayName
-    })) : PLAYER_CREATURE_IDS.map((id) => ({
+    const ornamentChars = PLAYER_CREATURE_IDS.map((id) => ({
       textureKey: getCreaturePortraitTextureKey(id, "player", scene.textures),
       name: getCreatureDisplayName(id, "player")
     }));
@@ -5776,13 +5776,14 @@
     };
     let onHiddenCharacterClicked = () => {
     };
+    const firstSlots = shuffleArray(treeSlots.slice(0, ornamentChars.length));
     ornamentChars.forEach((ch, idx) => {
-      const slot = idx < treeSlots.length ? treeSlots[idx] : {
+      const slot = idx < firstSlots.length ? firstSlots[idx] : {
         nx: (idx % 5 - 2) * 0.12,
         ny: 0.45 + idx % 3 * 0.12
       };
-      const targetX = treeX + slot.nx * treeDispW;
-      const targetY = treeTop + slot.ny * treeDispH;
+      let targetX = treeX + slot.nx * treeDispW;
+      let targetY = treeTop + slot.ny * treeDispH;
       const arrivalKind = arrivalPool[idx];
       const ringColor = ringPalette[idx % ringPalette.length];
       const ornTexKey = getOrCreateOrnamentTexture(ch.textureKey, ringColor);
@@ -5828,6 +5829,10 @@
         targetY,
         entryX,
         entryY,
+        setReturnSlot(next) {
+          node.targetX = targetX = treeX + next.nx * treeDispW;
+          node.targetY = targetY = treeTop + next.ny * treeDispH;
+        },
         state: "arriving",
         hideX: targetX,
         hideY: targetY,
@@ -6457,6 +6462,8 @@
       );
       emitState();
       const spots = generateHidingSpots(charNodes.length);
+      const destinations = shuffleArray(treeSlots.slice(0, charNodes.length));
+      charNodes.forEach((node,i)=>node.setReturnSlot(destinations[i]));
       charNodes.forEach((node, i) => {
         clearCharTweens(node);
         node.state = "scattering";
@@ -8273,8 +8280,13 @@
     }
     showGameOverOverlay(winner) {
       this.stopChristmasEndingTweens();
-      const treeKey = getChristmasTreeTextureKey(this.textures);
-      if (winner === "player" && hasCustomBackground() && hasCustomChristmasTree() && treeKey) {
+      const treeKey = getChristmasTreeTextureKey(this.textures) ||
+        (this.textures.exists("winter_tree") ? "winter_tree" : null);
+      if (winner === "player" && treeKey) {
+        if (!hasCustomBackground() && this.textures.exists("winter_backdrop")) {
+          this.bg.setTexture("winter_backdrop");
+          this.updateBgScale(this.metrics.w,this.metrics.h);
+        }
         this.christmasEndingActive = true;
         this.syncGlobalState();
         this.showChristmasTreeEnding(treeKey);

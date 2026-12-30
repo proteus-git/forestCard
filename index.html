@@ -14,7 +14,7 @@ body.playing main,body.playing section{display:none}
  #choices p{margin:4px;font-size:13px}button,input,a{padding:7px;margin:3px}
 }
 </style>
-<main id="home"><h1>もりのカードバトル</h1><img src="berrycchi.png" alt="🍓"><img src="ohisamamaru.png" alt="🌞"><img src="kinokopyon.png" alt="🍄"><p><a href="solo.html?v=7">ひとりで あそぶ</a><br><a id="custom" href="customize.html" style="background:#634597">着せかえと音楽</a></p><hr><h2>ふたりで 対戦 <small style="display:inline;font-size:12px">v7</small></h2><div id="choices"><button id="host">へやを つくる</button><p>または ともだちの番号で</p><input id="room" inputmode="numeric" maxlength="8" placeholder="８けたの番号"><button id="join">はいる</button></div><strong id="code"></strong><p id="notice" role="status"></p><button id="copy" hidden style="display:none">招待リンクをコピー</button><p><small>番号は対戦する友だちだけに教えてね。<br>対戦中はこのページを閉じないでね。</small></p></main>
+<main id="home"><h1>もりのカードバトル</h1><img src="berrycchi.png" alt="🍓"><img src="ohisamamaru.png" alt="🌞"><img src="kinokopyon.png" alt="🍄"><p><a href="solo.html?v=8">ひとりで あそぶ</a><br><a id="custom" href="customize.html?v=8" style="background:#634597">着せかえと音楽</a></p><hr><h2>ふたりで 対戦 <small style="display:inline;font-size:12px">v8</small></h2><div id="choices"><button id="host">へやを つくる</button><p>または ともだちの番号で</p><input id="room" inputmode="numeric" maxlength="8" placeholder="８けたの番号"><button id="join">はいる</button></div><strong id="code"></strong><p id="notice" role="status"></p><button id="copy" hidden style="display:none">招待リンクをコピー</button><p><small>番号は対戦する友だちだけに教えてね。<br>対戦中はこのページを閉じないでね。</small></p></main>
 <section><details><summary>あそびかた</summary>はじめに手札からなかまを選ぼう。手札をタップしてからベンチや仲間をタップ。エネルギーをつけると、わざが使えるよ。先攻の最初のばんはベンチをそろえて終了。★３つを集めるか、相手の場の仲間がいなくなったら勝ち！</details><a href="./">はじめにもどる</a></section>
 <div id="waiting" hidden>あいての おへんじを まっているよ！ <a href="./">もどる</a></div>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
@@ -68,7 +68,7 @@ function launch(first){
  frame=document.createElement('iframe')
  frame.title='もりのカードバトル'
  frame.allow='autoplay'
- frame.src='solo.html?duel=7'
+ frame.src='solo.html?duel=8'
  document.body.classList.add('playing')
  document.body.append(frame)
 }
@@ -106,5 +106,5 @@ function start(host){
  }catch{fail()}
 }
 $('host').onclick=()=>start(true);$('join').onclick=()=>start(false)
-if(/^#[0-9]{8}$/.test(location.hash)){$('room').value=location.hash.slice(1);$('custom').href='customize.html'+location.hash}
+if(/^#[0-9]{8}$/.test(location.hash)){$('room').value=location.hash.slice(1);$('custom').href='customize.html?v=8'+location.hash}
 </script></html>

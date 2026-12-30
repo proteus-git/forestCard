@@ -18,12 +18,14 @@ function add(parent,tag,text=''){
  return obj
 }
 function render(){
+ $('winter').replaceChildren()
  $('grid').replaceChildren()
  $('songs').replaceChildren()
  urls.forEach(u=>URL.revokeObjectURL(u))
  urls=[]
  function slot(id,label,isAudio){
-   const file=pack[id],box=add($(isAudio?'songs':'grid'),'article')
+   const special=id==='tree'||id==='backdrop'
+   const file=pack[id],box=add($(special?'winter':isAudio?'songs':'grid'),'article')
    const pick=add(box,'label',label)
    pick.className='pick'
    let src
@@ -34,7 +36,7 @@ function render(){
    if(!isAudio){
      const img=add(pick,'img')
      img.alt=label
-     img.src=src||id+'.png'
+     img.src=src||(special?(id==='tree'?'custom/ChristmasTree.PNG':'custom/背景.png'):id+'.png')
    }
    const name=add(pick,'span',file?file.name:isAudio?'＋ 曲を選ぶ':'＋ 画像を選ぶ')
    name.title=name.textContent
@@ -52,6 +54,8 @@ function render(){
    }
    if(file)add(box,'button','もとに戻す').onclick=()=>{delete pack[id];render();$('status').textContent='保存すると反映されます。'}
  }
+ slot('tree','クリスマスツリー',false)
+ slot('backdrop','背景',false)
  slots.forEach(([id,name],i)=>slot(id,String(i+1).padStart(2,'0')+' '+name,false))
  tracks.forEach(([id,name])=>slot(id,name,true))
  $('total').textContent=slots.filter(([id])=>pack[id]).length+' / 10'
